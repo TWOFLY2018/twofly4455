@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AI 对话 - 九太子</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/ai-chat.js"></script>
+  <style>
+    .chat-area {
+      display: flex;
+      flex-direction: column;
+      height: 65vh;
+      overflow-y: auto;
+      padding: 16px 0;
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 14px 18px;
+      border-radius: 20px;
+      margin: 6px 0;
+      word-break: break-word;
+      animation: fadeInUp 0.3s ease;
+      font-size: 15px;
+    }
+    .bubble.ai {
+      background: rgba(255,255,255,0.5);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.6);
+      align-self: flex-start;
+      color: #1e3b5a;
+    }
+    .bubble.user {
+      background: linear-gradient(135deg, #5b9bd5, #7ec8e3);
+      color: white;
+      align-self: flex-end;
+    }
+  </style>
+</head>
+<body>
+<div class="page-container">
+  <h2 style="color:#1e3b5a; text-align:center; margin-bottom:10px;">💬 与九太子对话</h2>
+  
+  <div id="chatBox" class="chat-area">
+    <div class="bubble ai">🐉 吾乃鳌鱼九太子，苍洱守护者。你有何疑问？</div>
+  </div>
+
+  <div style="display:flex; gap:8px; margin-top:10px;">
+    <input type="text" id="userInput" class="glass-input" placeholder="问问九太子..."
+           onkeydown="if(event.key==='Enter')sendMsg()">
+    <button class="glass-btn" onclick="sendMsg()">发送</button>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <a href="index.html">🏠 首页</a>
+  <a href="chat.html" class="active">💬 AI</a>
+  <a href="profile.html">👤 我的</a>
+</div>
+
+<script>
+  const chatHistory = [];
+
+function addBubble(text, type) {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = `bubble ${type}`;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+async function sendMsg() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  addBubble(text, 'user');
+  input.value = '';
+
+  const thinking = addBubble('🐉 正在思考...', 'ai');
+
+  // 调用新的 AI 函数，传入历史
+  const reply = await getAIResponse(text, chatHistory);
+  thinking.remove();
+
+  // 记录对话历史
+  chatHistory.push({ role: 'user', content: text });
+  chatHistory.push({ role: 'assistant', content: reply });
+
+  addBubble(reply, 'ai');
+}
+  

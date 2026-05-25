@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>故事线 - 九太子传说</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="data/stories.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<div class="page-container">
+  <h2 style="color:#1e3b5a; text-align:center;">📜 九太子传说</h2>
+  
+  <div class="glass-card" style="text-align:center;">
+    <button class="glass-btn" onclick="location.href='scan.html'" style="width:100%;">📷 扫码解锁故事</button>
+    <button class="glass-btn" onclick="simulateNFC()" style="width:100%; margin-top:8px;">📳 NFC 触碰解锁 (模拟)</button>
+    <p id="scanTip" style="margin-top:12px; color:#2e5a7a; font-size:14px;"></p>
+  </div>
+
+  <div id="storyList"></div>
+</div>
+
+<div class="bottom-nav">
+  <a href="index.html">🏠 首页</a>
+  <a href="chat.html">💬 AI</a>
+  <a href="profile.html">👤 我的</a>
+</div>
+
+<div id="reader" style="display:none;"></div>
+
+<script>
+  let html5QrcodeScanner;
+
+  function renderStories() {
+    const container = document.getElementById('storyList');
+    container.innerHTML = '';
+    storyChapters.forEach(ch => {
+      const card = document.createElement('div');
+      card.className = 'glass-card';
+      card.style.opacity = ch.unlocked ? '1' : '0.5';
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:700; color:#1e3b5a;">${ch.title}</span>
+          <span>${ch.unlocked ? '✅' : '🔒'}</span>
+        </div>
+        <p style="margin-top:10px; color:#3a5770; font-size:14px;">
+          ${ch.unlocked ? ch.content : '扫码或触碰 NFC 标签解锁'}
+        </p>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function startScan() {
+    document.getElementById('scanTip').textContent = '正在启动摄像头...';
+    const readerDiv = document.getElementById('reader');
+    readerDiv.style.display = 'block';
+    
+    html5QrcodeScanner = new Html5Qrcode("reader");
+    html5QrcodeScanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      (decodedText) => {
+        const code = decodedText.trim();
+        const chapter = storyChapters.find(c => c.unlockCode === code);
+        if (chapter && !chapter.unlocked) {
+          saveUnlockedStory(chapter.id);
+          document.getElementById('scanTip').textContent = `🎉 解锁成功：${chapter.title}`;
+          renderStories();
+          stopScanner();
+        } else if (chapter && chapter.unlocked) {
+          document.getElementById('scanTip').textContent = '这个故事已经解锁过了~';
+        } else {
+          document.getElementById('scanTip').textContent = '二维码内容不符，请尝试正确的故事码';
+        }
+      },
+      (err) => {}
+    ).catch(() => {
+      document.getElementById('scanTip').textContent = '摄像头启动失败，请检查权限或使用 HTTPS';
+    });
+  }
+
+  function stopScanner() {
+    if (html5QrcodeScanner) {
+      html5QrcodeScanner.stop().then(() => {
+        document.getElementById('reader').style.display = 'none';
+        html5QrcodeScanner.clear();
+      }).catch(() => {});
+    }
+  }
+
+  function simulateNFC() {
+    if (confirm('演示模式：是否模拟触碰 NFC 标签解锁第一章？')) {
+      saveUnlockedStory(1);
+      renderStories();
+      document.getElementById('scanTip').textContent = '模拟 NFC 解锁了第一章';
+    }
+  }
+
+  window.addEventListener('pagehide', stopScanner);
+  window.addEventListener('beforeunload', stopScanner);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopScanner();
+  });
+
+  renderStories();
+</script>
+</body>
+</html>

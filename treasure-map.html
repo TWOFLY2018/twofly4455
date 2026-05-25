@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>寻宝图 - 大理导航</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet 定位插件 CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.locatecontrol@0.79.0/dist/L.Control.Locate.min.css" />
+  <style>
+    #map {
+      height: 50vh; /* 地图占一半屏幕，给下方列表留空间 */
+      border-radius: 24px;
+      margin: 10px 0;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    /* 景点列表卡片 */
+    .spot-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .spot-item {
+      background: rgba(255,255,255,0.5);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid rgba(255,255,255,0.6);
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e3b5a;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .spot-item:active {
+      background: rgba(255,255,255,0.8);
+      transform: scale(0.96);
+    }
+    .spot-item .icon {
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+<div class="page-container">
+  <h2 style="color:#1e3b5a; text-align:center;">🗺️ 寻宝图 · 大理导航</h2>
+  
+  <!-- 地图容器 -->
+  <div id="map"></div>
+  
+  <!-- 景点列表 -->
+  <p style="color:#4a6b84; margin-top: 10px; font-size:14px;">📍 点击下方卡片，地图将自动定位</p>
+  <div class="spot-list" id="spotList"></div>
+</div>
+
+<div class="bottom-nav">
+  <a href="index.html">🏠 首页</a>
+  <a href="chat.html">💬 AI</a>
+  <a href="profile.html">👤 我的</a>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- 定位插件 JS -->
+<script src="https://unpkg.com/leaflet.locatecontrol@0.79.0/dist/L.Control.Locate.min.js"></script>
+
+<script>
+  // ========== 景点数据 ==========
+  const spots = [
+    { name: '大理古城', lat: 25.678, lng: 100.163, desc: '千年古城，文青聚集地', icon: '🏯' },
+    { name: '洱海月湿地公园', lat: 25.608, lng: 100.230, desc: '洱海西岸，九太子传说地', icon: '🌊' },
+    { name: '崇圣寺三塔', lat: 25.706, lng: 100.142, desc: '大理地标，皇家寺院', icon: '🛕' },
+    { name: '苍山中和寺', lat: 25.688, lng: 100.105, desc: '苍山十九峰，登山望远', icon: '⛰️' },
+    { name: '喜洲古镇', lat: 25.856, lng: 100.106, desc: '白族民居，喜洲粑粑', icon: '🏘️' }
+  ];
+
+  // ========== 初始化地图 ==========
+  const map = L.map('map', {
+    center: [25.678, 100.16],
+    zoom: 12,
+    zoomControl: true  // 显示缩放控件
+  });
+
+  // 使用 CartoDB 浅色优雅瓦片（无需 API Key，且更美观）
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap, © CartoDB',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  // 添加比例尺
+  L.control.scale({ imperial: false, metric: true }).addTo(map);
+
+  // 添加定位控件（自动寻找当前位置）
+  L.control.locate({
+    position: 'topleft',
+    strings: { title: '定位到当前位置' },
+    locateOptions: { enableHighAccuracy: true }
+  }).addTo(map);
+
+  // ========== 导航函数 ==========
+  function navigate(lat, lng, name) {
+    const url = `https://uri.amap.com/navigation?to=${lng},${lat},${encodeURIComponent(name)}&mode=car&callnative=1`;
+    window.open(url, '_blank');
+  }
+
+  // ========== 在地图上添加标记 ==========
+  spots.forEach(spot => {
+    const marker = L.marker([spot.lat, spot.lng], {
+      title: spot.name
+    }).addTo(map);
+
+    // 弹窗内容
+    const popupContent = `
+      <b>${spot.icon} ${spot.name}</b><br>
+      <small>${spot.desc}</small><br>
+      <button class="nav-popup-btn" data-lat="${spot.lat}" data-lng="${spot.lng}" data-name="${spot.name}"
+              style="margin-top:5px; padding:4px 8px; background:#fff; border:1px solid #ccc; border-radius:4px;">
+        🧭 导航到这里
+      </button>
+    `;
+    marker.bindPopup(popupContent);
+
+    // 弹窗打开时绑定按钮事件
+    marker.on('popupopen', function() {
+      const btn = document.querySelector('.nav-popup-btn');
+      if (btn) {
+        btn.onclick = function(e) {
+          e.stopPropagation();
+          navigate(spot.lat, spot.lng, spot.name);
+        };
+      }
+    });
+  });
+
+  // ========== 渲染景点列表卡片 ==========
+  const spotListDiv = document.getElementById('spotList');
+  spots.forEach(spot => {
+    const item = document.createElement('div');
+    item.className = 'spot-item';
+    item.innerHTML = `<span class="icon">${spot.icon}</span>${spot.name}`;
+    // 点击卡片：地图飞到该景点
+    item.onclick = () => {
+      map.flyTo([spot.lat, spot.lng], 15, { duration: 1.5 });
+    };
+    spotListDiv.appendChild(item);
+  });
+</script>
+</body>
+</html>
